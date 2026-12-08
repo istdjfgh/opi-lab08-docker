@@ -27,6 +27,14 @@ docker compose down -v --remove-orphans > /dev/null 2>&1 || true
 
 step "docker compose build"
 docker compose build
+# для порівняння: «наївний» одноетапний образ на повному python:3.13 без оптимізацій
+docker build --quiet -t kubyk-web:naive -f - . > /dev/null <<'NAIVE'
+FROM python:3.13
+WORKDIR /app
+COPY . .
+RUN pip install -r requirements.txt
+CMD ["python", "app.py"]
+NAIVE
 docker images kubyk-web --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}'
 docker image history kubyk-web:latest --format 'table {{.CreatedBy}}\t{{.Size}}' | head -15
 
@@ -86,6 +94,11 @@ step "Логи"
 docker compose logs --tail 15 web
 docker compose logs --tail 5 backup nginx
 docker inspect --format '{{.HostConfig.LogConfig}}' kubyk_web
+if docker compose logs web backup | grep -E '\[ERROR\]| ERROR '; then
+  echo "У ЛОГАХ Є ПОМИЛКИ" >&2
+  exit 1
+fi
+echo "Помилок у логах немає"
 
 step "Development-конфігурація"
 docker compose down
@@ -98,4 +111,5 @@ docker compose -f compose.dev.yaml down -v
 
 step "Прибирання"
 docker compose down -v
+docker image rm kubyk-web:naive > /dev/null
 echo "УСІ ПЕРЕВІРКИ ПРОЙДЕНО"
