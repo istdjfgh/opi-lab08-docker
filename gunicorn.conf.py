@@ -8,15 +8,17 @@ workers = int(os.environ.get('GUNICORN_WORKERS', '2'))
 threads = int(os.environ.get('GUNICORN_THREADS', '4'))
 timeout = int(os.environ.get('GUNICORN_TIMEOUT', '30'))
 
-# Файли «серцебиття» воркерів — у пам'яті: файлова система контейнера доступна лише для читання
-worker_tmp_dir = '/dev/shm'
+# Файлова система контейнера доступна лише для читання (read_only у compose.yaml), тому все,
+# що gunicorn створює під час роботи, — у пам'яті:
+worker_tmp_dir = '/dev/shm'               # файли «серцебиття» воркерів
+control_socket = '/tmp/gunicorn.ctl'      # сокет керування gunicornc (gunicorn >= 25), /tmp — tmpfs
 
 # Логи у stdout/stderr — їх збирає Docker (docker compose logs web)
 accesslog = '-'
 errorlog = '-'
 loglevel = os.environ.get('LOG_LEVEL', 'info').lower()
-access_log_format = '%(h)s "%(r)s" %(s)s %(b)s %(M)sms "%(a)s"'
-# справжня адреса клієнта приходить від Nginx у X-Forwarded-For
+# %(h)s — адреса Nginx, справжню адресу клієнта Nginx передає в заголовку X-Forwarded-For
+access_log_format = '%({x-forwarded-for}i)s via %(h)s "%(r)s" %(s)s %(b)s %(M)sms "%(a)s"'
 forwarded_allow_ips = '*'
 
 
